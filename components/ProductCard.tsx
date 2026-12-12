@@ -4,6 +4,7 @@ import Image from "next/image";
 import { motion } from "framer-motion";
 import { ArrowUpRight } from "@phosphor-icons/react/dist/ssr";
 import { type Product, formatPrice } from "@/lib/products";
+import { ProductBadges } from "@/components/ProductBadges";
 
 const EASE: [number, number, number, number] = [0.23, 1, 0.32, 1];
 
@@ -30,7 +31,7 @@ export function ProductCard({
       type="button"
       onClick={() => onOpen(product)}
       aria-haspopup="dialog"
-      aria-label={`${product.name} — ${showFrom ? "от " : ""}${formatPrice(product.price)}`}
+      aria-label={`${product.name}${product.isSeasonal ? ", Сезон" : ""} — ${showFrom ? "от " : ""}${formatPrice(product.price)}`}
       layout={!reduce}
       layoutId={reduce ? undefined : `card-${product.slug}`}
       initial={reduce ? false : { opacity: 0, scale: 0.94 }}
@@ -53,16 +54,7 @@ export function ProductCard({
           className="object-cover transition-transform duration-200 ease-out group-hover:scale-[1.02]"
           style={{ objectPosition: product.imagePosition ?? "50% 50%" }}
         />
-        <div className="absolute inset-x-1.5 top-1.5 flex flex-wrap items-start justify-between gap-1 text-[10px] sm:inset-x-3 sm:top-3 sm:text-[11px]">
-          <span className="shrink-0 rounded-full bg-bg/85 px-1.5 py-1 font-medium text-ink backdrop-blur-sm sm:px-2.5">
-            {product.formCategory}
-          </span>
-          {product.isNew && (
-            <span className="shrink-0 rounded-full bg-rose px-1.5 py-1 font-semibold text-white sm:px-2.5">
-              Новое
-            </span>
-          )}
-        </div>
+        <ProductBadges product={product} />
       </div>
 
       <div className="flex w-full flex-1 flex-col gap-3 p-2.5 min-[360px]:p-3 md:p-4">

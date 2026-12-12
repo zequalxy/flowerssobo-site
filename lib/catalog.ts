@@ -94,7 +94,8 @@ export const categories: Category[] = [
 /** Options for the order form's «что нужно» select. */
 export const categoryOptions: string[] = [
   ...categories.map((c) => c.formValue),
-  "Букет-гигант", // «Роза в коробке» из витрины по-прежнему относится к этой категории.
+  "Свеча",
+  "Букет-гигант",
   "Не определился — нужен совет флориста",
 ];
 
