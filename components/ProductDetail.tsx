@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { motion } from "framer-motion";
 import { X, ArrowRight } from "@phosphor-icons/react/dist/ssr";
@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 const EASE: [number, number, number, number] = [0.23, 1, 0.32, 1];
 
 /**
- * Expanded bouquet card. Mounted only while a product is selected; the morph
+ * Expanded product card. Mounted only while a product is selected; the morph
  * in/out is driven by the shared `layoutId` with ProductCard (the backdrop is
  * rendered/animated by Showcase). On mobile it reads as a bottom sheet, on
  * desktop as a centered card. CTA pre-fills the order form via the
@@ -31,39 +31,61 @@ export function ProductDetail({
     stems ? (stems.photoCount ?? stems.options[0]) : 0,
   );
   const total = stems ? stemTotal(stems, qty) : product.price;
+  const price = (product.priceFrom ? "от " : "") + formatPrice(total);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const orderButton = useRef<HTMLButtonElement>(null);
+  const ordering = useRef(false);
 
-  // Lock body scroll + close on Escape while open.
   useEffect(() => {
     const prev = document.body.style.overflow;
+    const trigger = document.activeElement;
     document.body.style.overflow = "hidden";
+    closeButton.current?.focus({ preventScroll: true });
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
+      if (e.key !== "Tab") return;
+      const first = closeButton.current;
+      const last = orderButton.current;
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last?.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first?.focus();
+      }
     }
     window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = prev;
       window.removeEventListener("keydown", onKey);
+      if (!ordering.current && trigger instanceof HTMLElement) {
+        trigger.focus({ preventScroll: true });
+      }
     };
   }, [onClose]);
 
   function order() {
+    ordering.current = true;
     window.dispatchEvent(
       new CustomEvent("flowerssobo:prefill", {
         detail: {
           category: product.formCategory,
-          comment: stems
-            ? `Букет из витрины: «${product.name}», ${qty} шт (${formatPrice(total)})`
-            : `Букет из витрины: «${product.name}» (${formatPrice(total)})`,
+          comment: `Из витрины: «${product.name}»${stems ? `, ${qty} шт.` : ""} (${price})`,
         },
       }),
     );
     onClose();
-    document.getElementById("order")?.scrollIntoView({ behavior: "smooth" });
+    const form = document.getElementById("order");
+    form?.focus({ preventScroll: true });
+    form?.scrollIntoView({ behavior: reduce ? "instant" : "smooth" });
   }
 
   return (
     <div className="pointer-events-none fixed inset-0 z-[80] flex items-end justify-center md:items-center md:p-6">
       <motion.div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={`detail-${product.slug}`}
         layoutId={reduce ? undefined : `card-${product.slug}`}
         initial={reduce ? { opacity: 0, y: 16 } : false}
         animate={reduce ? { opacity: 1, y: 0 } : undefined}
@@ -77,6 +99,7 @@ export function ProductDetail({
         {/* Нулевой по высоте липкий слой: крестик не уезжает при прокрутке */}
         <div className="sticky top-0 z-20 h-0">
           <button
+            ref={closeButton}
             type="button"
             onClick={onClose}
             aria-label="Закрыть"
@@ -86,8 +109,7 @@ export function ProductDetail({
           </button>
         </div>
 
-        {/* Фото 4:5, заранее скадрированное по композиции (public/images/detail/)
-            — окно того же формата, поэтому кадр ложится один в один. */}
+        {/* Сохраняем тот же кадр 4:5, что и на плитке. */}
         <div className="relative aspect-[4/5] w-full shrink-0 overflow-hidden">
           <Image
             src={product.image}
@@ -100,17 +122,24 @@ export function ProductDetail({
 
         {/* Content — fades up after the morph settles */}
         <motion.div
-          className="flex flex-col p-6"
+          className="flex shrink-0 flex-col p-6"
           initial={reduce ? false : { opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: reduce ? 0 : 0.16, duration: 0.4, ease: EASE }}
         >
           <div className="flex items-start justify-between gap-3">
-            <h3 className="font-display text-2xl tracking-tight text-ink">
+            <h3
+              id={`detail-${product.slug}`}
+              className="font-display text-xl leading-tight tracking-tight text-ink min-[375px]:text-2xl"
+            >
               {product.name}
             </h3>
-            <span className="shrink-0 rounded-full bg-rose/15 px-3 py-1.5 text-sm font-semibold text-rose tabular-nums">
-              {formatPrice(total)}
+            <span
+              aria-live="polite"
+              aria-atomic="true"
+              className="shrink-0 rounded-full bg-rose/15 px-3 py-1.5 text-sm font-semibold whitespace-nowrap text-rose-deep tabular-nums"
+            >
+              {price}
             </span>
           </div>
 
@@ -120,7 +149,7 @@ export function ProductDetail({
 
           {stems ? (
             <div className="mt-5">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-faint">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">
                 Количество
               </p>
               <div className="mt-2.5 flex flex-wrap gap-2">
@@ -131,29 +160,28 @@ export function ProductDetail({
                       key={n}
                       type="button"
                       onClick={() => setQty(n)}
+                      aria-label={`${n} шт.`}
                       aria-pressed={active}
                       className={cn(
-                        "relative min-w-12 rounded-full border px-3.5 py-2 text-sm font-medium tabular-nums transition-colors duration-200 active:scale-[0.97]",
+                        "min-h-11 min-w-12 rounded-full border px-3.5 py-2 text-sm font-medium tabular-nums",
                         active
-                          ? "border-rose/50 text-ink"
+                          ? "border-rose/50 bg-rose/15 text-ink"
                           : "border-line text-muted hover:text-ink",
                       )}
                     >
-                      {active ? (
-                        <motion.span
-                          layoutId="qty-pill"
-                          className="absolute inset-0 -z-10 rounded-full bg-rose/15"
-                          transition={{ type: "spring", bounce: 0.2, duration: 0.5 }}
-                        />
-                      ) : null}
                       {n}
                     </button>
                   );
                 })}
               </div>
+              {typeof stems.perStem !== "number" && (
+                <p className="mt-2.5 text-sm text-muted">
+                  {formatPrice(stems.perStem[qty])} за луковицу
+                </p>
+              )}
               {stems.photoCount ? (
-                <p className="mt-2.5 text-xs text-faint">
-                  На фото — {stems.photoCount} шт
+                <p className="mt-2.5 text-xs text-muted">
+                  На фото — {stems.photoCount} шт.
                 </p>
               ) : null}
             </div>
@@ -181,15 +209,18 @@ export function ProductDetail({
               на телефоне заказ уезжал бы за край экрана */}
           <div className="sticky bottom-0 -mx-6 -mb-6 mt-7 border-t border-line bg-bg-elev px-6 pb-6 pt-4">
             <button
+              ref={orderButton}
               type="button"
               onClick={order}
               className="flex w-full items-center justify-center gap-2 rounded-full bg-rose px-6 py-4 text-sm font-semibold text-white transition-colors duration-200 hover:bg-rose-deep active:scale-[0.99]"
             >
-              Заказать этот букет
+              {product.orderLabel ?? "Заказать этот букет"}
               <ArrowRight size={18} weight="bold" />
             </button>
             <p className="mt-3 text-center text-xs leading-relaxed text-faint">
-              Флорист подтвердит наличие и соберёт под ваш повод
+              {product.orderLabel
+                ? "Флорист подтвердит наличие и уточнит детали заказа"
+                : "Флорист подтвердит наличие и соберёт под ваш повод"}
             </p>
           </div>
         </motion.div>

@@ -9,31 +9,17 @@ import { Reveal } from "@/components/ui/Reveal";
 
 const EASE: [number, number, number, number] = [0.23, 1, 0.32, 1];
 
-/**
- * Tile placement per slug. Mobile (2 cols) flows in DOM order with the two tall
- * photos (giant, wedding) spanning two rows and the jute + business banners
- * full-width at the bottom. Desktop (lg, 3 cols) pins each tile to an explicit
- * cell — a composed 3×3 collage (mono · giant(tall) · trend / custom · giant ·
- * wedding(tall) / interior · jute · wedding), with the B2B banner spanning all
- * three columns on a fourth row below.
- *
- * ВАЖНО: высоких плиток на мобильном должно быть ЧЁТНОЕ число — при нечётном
- * в сетке из двух колонок остаётся пустая клетка.
- *
- * Котомка на мобильном — баннер во всю ширину В ДВА РЯДА. В один ряд (168px)
- * при ширине 350px в кадр влезает лишь 86% композиции, и цветы или котомка
- * неминуемо режутся; обрезать сам файл бесполезно — узкий исходник в широкой
- * плитке масштабируется крупнее и режется ещё сильнее.
- */
+// Горизонтальные фотографии задают высоту рядов: 5/9 ширины в первых двух
+// и 7/9 в третьем. Вертикальные занимают два соседних ряда вместе с зазором.
 const layout: Record<string, string> = {
-  mono: "lg:col-start-1 lg:row-start-1",
-  giant: "row-span-2 lg:col-start-2 lg:row-start-1",
-  trend: "lg:col-start-3 lg:row-start-1",
-  custom: "lg:col-start-1 lg:row-start-2",
-  wedding: "row-span-2 lg:col-start-3 lg:row-start-2",
-  interior: "lg:col-start-1 lg:row-start-3",
-  jute: "col-span-2 row-span-2 lg:col-span-1 lg:row-span-1 lg:col-start-2 lg:row-start-3",
-  business: "col-span-2 lg:col-span-3 lg:col-start-1 lg:row-start-4",
+  mono: "aspect-[9/5]",
+  custom: "row-span-2 self-stretch",
+  interior: "aspect-[9/5]",
+  wreath: "aspect-[9/5]",
+  vases: "row-span-2 self-stretch lg:col-start-3 lg:row-start-2",
+  bulbs: "aspect-[9/7]",
+  jute: "col-span-2 aspect-[9/7] lg:col-span-1",
+  business: "col-span-full aspect-[2/1] lg:aspect-[11/2]",
 };
 
 export function Categories() {
@@ -61,7 +47,7 @@ export function Categories() {
         </Reveal>
 
         <Reveal delay={0.1}>
-          <div className="mt-12 grid auto-rows-[10.5rem] grid-cols-2 gap-3 sm:auto-rows-[12.5rem] lg:auto-rows-[15rem] lg:grid-cols-3 lg:gap-4">
+          <div className="mt-12 grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
             {categories.map((c) => (
               <CategoryCard
                 key={c.slug}

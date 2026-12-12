@@ -1,14 +1,8 @@
-/**
- * Витрина — позиции с ценой за штуку и выбором количества (данные владельца,
- * июль 2026). Фото живут в /public/images/products. Позиции с `stems`
- * продаются поштучно: в карточке селектор количества, цена = кол-во × цена
- * за штуку, `price` заполняется автоматически минимальным вариантом. Сборные
- * букеты идут без `stems` с фиксированной ценой. Прежняя витрина с
- * фикс-ценами лежит в lib/products-archive.ts — вернуть можно одной строкой.
- */
 export type StemPricing = {
-  /** Цена за штуку (стебель или ветку), ₽. На сайте не показывается. */
-  perStem: number;
+  /** Цена за штуку, ₽. Для луковиц зависит от выбранного количества. */
+  perStem: number | Record<number, number>;
+  /** Согласованные цены наборов без округления, например 101 красная роза. */
+  fixedTotals?: Record<number, number>;
   /** Варианты количества в селекторе, по возрастанию. */
   options: number[];
   /** Сколько штук на фото карточки — выводим подпись «на фото — N шт». */
@@ -25,16 +19,16 @@ export type RawProduct = {
   name: string;
   description: string;
   flowers: string[];
-  /** Фиксированная цена сборного; у поштучных не задаётся. */
+  /** Цена без выбора количества. Для поштучных вычисляется из первого варианта. */
   price?: number;
+  /** Базовая цена без выбора количества, если итог зависит от оформления. */
+  priceFrom?: boolean;
+  isNew?: boolean;
+  orderLabel?: string;
   stems?: StemPricing;
   /** Pre-fills the order form's category when «Заказать» is pressed. */
   formCategory: string;
-  /**
-   * Фото 4:5, уже скадрированное по композиции (public/images/detail/) —
-   * и плитка витрины, и раскрытая карточка тоже 4:5, так что кадр совпадает
-   * один в один. Исходники без кропа лежат в public/images/products/.
-   */
+  /** Фото 4:5 для плитки и раскрытой карточки. */
   image: string;
   /** CSS object-position — нужен только для нескадрированных (архивных) фото. */
   imagePosition?: string;
@@ -45,14 +39,104 @@ export type Product = Omit<RawProduct, "price"> & {
   price: number;
 };
 
+const roseQuantities = [9, 15, 19, 25, 51, 101];
+const flowerQuantities = [9, 11, 15, 19, 25];
+
 const raw: RawProduct[] = [
+  {
+    slug: "amaryllis-bulb",
+    name: "Луковица амариллиса в воске",
+    description:
+      "Луковица в бархатной или вязаной «одёжке» цветёт сама — без воды и земли. Через 3–4 недели даёт крупные красные цветы. Чем больше луковиц, тем ниже цена за штуку.",
+    flowers: [],
+    stems: {
+      perStem: { 1: 3900, 3: 3700, 5: 3500, 10: 3300 },
+      options: [1, 3, 5, 10],
+    },
+    isNew: true,
+    formCategory: "Луковицы",
+    orderLabel: "Заказать луковицы",
+    image: "/images/december/lukovitsy_amarillisa.jpg",
+  },
+  {
+    slug: "pine-wreath",
+    name: "Венок хвойный, Ø 60 см",
+    description:
+      "Венок диаметром 60 см из живой хвои. Соберём из разных видов хвои и дополним гирляндой, лентами и декором под ваш интерьер; итоговая цена зависит от наполнения.",
+    flowers: [],
+    price: 5000,
+    priceFrom: true,
+    isNew: true,
+    formCategory: "Венок",
+    orderLabel: "Заказать венок",
+    image: "/images/december/venok_60sm.jpg",
+  },
+  {
+    slug: "roza-krasnaya",
+    name: "Роза красная",
+    description:
+      "Круглый моно из красных роз: плотная сборка и глубокий цвет.",
+    flowers: ["Красная роза"],
+    stems: {
+      perStem: 198,
+      options: roseQuantities,
+      photoCount: 101,
+      fixedTotals: { 101: 20000 },
+    },
+    isNew: true,
+    formCategory: "Монобукет",
+    image: "/images/december/krasnaya_roza_198.jpg",
+  },
+  {
+    slug: "roza-kustovaya",
+    name: "Роза кустовая",
+    description:
+      "Моно из кустовой розы с множеством мелких бутонов на каждой ветке — пышный и нежный объём.",
+    flowers: ["Кустовая роза"],
+    stems: { perStem: 658, options: roseQuantities },
+    isNew: true,
+    formCategory: "Монобукет",
+    image: "/images/december/kustovaya_roza_658.jpg",
+  },
+  {
+    slug: "roza-belaya",
+    name: "Роза белая",
+    description: "Моно из белых роз — чистый, светлый и всегда уместный.",
+    flowers: ["Белая роза"],
+    stems: { perStem: 149, options: roseQuantities },
+    isNew: true,
+    formCategory: "Монобукет",
+    image: "/images/december/belaya_roza_149.jpg",
+  },
+  {
+    slug: "roza-metrovaya",
+    name: "Роза метровая",
+    description:
+      "Розы на длинном стебле около метра — эффектный высокий букет для особого случая.",
+    flowers: ["Метровая роза"],
+    stems: { perStem: 488, options: roseQuantities },
+    isNew: true,
+    formCategory: "Монобукет",
+    image: "/images/december/metrovaya_roza_488.jpg",
+  },
+  {
+    slug: "ranunkulyus",
+    name: "Ранункулюс",
+    description:
+      "Моно из ранункулюсов с многослойными бутонами, похожими на маленькие пионы.",
+    flowers: ["Ранункулюс"],
+    stems: { perStem: 638, options: flowerQuantities },
+    isNew: true,
+    formCategory: "Монобукет",
+    image: "/images/december/ranunkulyus_638.jpg",
+  },
   {
     slug: "kustovaya-roza-mix",
     name: "Кустовая роза",
     description:
       "Розово-кремовый микс кустовой розы с пионовидными бутонами — плотный, многослойный объём. Количество веток выбираете сами.",
     flowers: ["Кустовая роза"],
-    stems: { perStem: 458, options: [9, 15, 19, 25, 51, 101] },
+    stems: { perStem: 458, options: roseQuantities },
     formCategory: "Монобукет",
     image: "/images/detail/kustovaya-roza-mix.jpg",
   },
@@ -62,7 +146,7 @@ const raw: RawProduct[] = [
     description:
       "Пышный моно из белой эустомы — лёгкий, ажурный и очень деликатный. Каждая ветка даёт несколько раскрытых бутонов.",
     flowers: ["Эустома"],
-    stems: { perStem: 398, options: [9, 11, 15, 19, 25], photoCount: 19 },
+    stems: { perStem: 398, options: flowerQuantities, photoCount: 19 },
     formCategory: "Монобукет",
     image: "/images/detail/eustoma-belaya.jpg",
   },
@@ -72,20 +156,20 @@ const raw: RawProduct[] = [
     description:
       "Классический моно из красных роз: плотная сборка и насыщенный цвет. Подходит к любому поводу и просто без повода.",
     flowers: ["Красная роза"],
-    // 101 шт здесь нет: это отдельная позиция ниже по своей цене.
     stems: { perStem: 260, options: [9, 15, 19, 25, 51], photoCount: 25 },
     formCategory: "Монобукет",
     image: "/images/detail/krasnaya-roza.jpg",
   },
   {
-    slug: "roza-101-krasnaya",
-    name: "101 роза",
+    slug: "hrizantema",
+    name: "Хризантема",
     description:
-      "Монобукет из 101 красной розы — объём, который видно с порога. Плотная сборка и глубокий красный цвет.",
-    flowers: ["Красная роза"],
-    price: 19990,
+      "Объёмный моно из кустовой хризантемы — стойкий, яркий и долго стоит в вазе.",
+    flowers: ["Кустовая хризантема"],
+    stems: { perStem: 398, options: flowerQuantities },
+    isNew: true,
     formCategory: "Монобукет",
-    image: "/images/detail/roza-101-krasnaya.jpg",
+    image: "/images/december/hrizantema_398.jpg",
   },
   {
     slug: "gortenziya-sad-roza",
@@ -144,8 +228,11 @@ export function prettyPrice(value: number): number {
   return Math.ceil((value + 10) / 100) * 100 - 10;
 }
 
-/** Итог поштучной позиции: цветы + доплата за упаковку, витринное округление. */
+/** Точные цены наборов и луковиц не округляем. */
 export function stemTotal(stems: StemPricing, qty: number): number {
+  const fixed = stems.fixedTotals?.[qty];
+  if (fixed !== undefined) return fixed;
+  if (typeof stems.perStem !== "number") return qty * stems.perStem[qty];
   return prettyPrice(qty * stems.perStem + (stems.packaging?.[qty] ?? 0));
 }
 

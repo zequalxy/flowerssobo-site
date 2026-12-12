@@ -318,15 +318,15 @@ export function OrderForm() {
   return (
     <section className="relative py-24 md:py-32">
       <div className="mx-auto grid max-w-[1400px] grid-cols-1 items-stretch gap-12 px-5 md:px-10 lg:grid-cols-12 lg:gap-14">
-        {/* Bouquet beside the form — an exotic statement piece */}
-        <div className="lg:col-span-5">
-          <div className="relative aspect-[4/5] overflow-hidden rounded-[1.75rem] border border-line-strong lg:h-full lg:aspect-auto">
+        <div className="lg:col-span-5 lg:@container">
+          {/* Ограничиваем высоту по ширине колонки, чтобы оба соцветия остались в кадре. */}
+          <div className="relative aspect-[4/5] overflow-hidden rounded-[1.75rem] border border-line-strong lg:h-full lg:max-h-[178cqw] lg:aspect-auto">
             <Image
-              src="/images/order-lily.jpg"
-              alt="Авторский букет с лилиями, антуриумом и злаками — Flowerssobo"
+              src="/images/december/belyi_amarillis_4x5.jpg"
+              alt="Белые амариллисы в зелёной стеклянной вазе у окна"
               fill
-              sizes="(max-width: 1024px) 90vw, 40vw"
-              className="object-cover object-[center_38%]"
+              sizes="(min-width: 1400px) 735px, (min-width: 1024px) 53vw, 100vw"
+              className="object-cover object-[56%_top]"
             />
             {/* Voice CTA — the phrase the owner loves, kept on a prime spot */}
             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/45 to-transparent p-6 pt-20 md:p-7 md:pt-24">
@@ -342,7 +342,7 @@ export function OrderForm() {
         </div>
 
         {/* Form — сюда ведёт якорь #order, мимо фото слева/сверху */}
-        <div id="order" className="scroll-mt-24 lg:col-span-7">
+        <div id="order" tabIndex={-1} className="scroll-mt-24 lg:col-span-7">
           <p className="eyebrow">Заявка</p>
           <h2 className="mt-4 text-balance text-4xl tracking-tight md:text-5xl">
             Персональный подбор цветов
