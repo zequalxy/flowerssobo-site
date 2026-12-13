@@ -4,21 +4,21 @@ import { useEffect, useRef } from "react";
 import {
   motion,
   useAnimationFrame,
+  useInView,
   useMotionValue,
   useReducedMotion,
 } from "framer-motion";
 import { Quotes, ArrowUpRight } from "@phosphor-icons/react/dist/ssr";
-import { reviews } from "@/lib/reviews";
-import { site } from "@/lib/site";
+import { reviews, reviewsUrl } from "@/lib/reviews";
 import { Reveal } from "@/components/ui/Reveal";
 import { TwoGisIcon } from "@/components/ui/TwoGisIcon";
 
-/** Полный проход половины ленты, с — та же скорость, что у прежней CSS-анимации. */
-const LOOP_DURATION = 48;
+/** Сохраняем скорость ленты при добавлении новых отзывов. */
+const SECONDS_PER_REVIEW = 4.8;
 
 export function Reviews() {
   return (
-    <section className="relative overflow-hidden py-24 md:py-32">
+    <section id="reviews" className="relative overflow-hidden py-24 md:py-32">
       <div className="mx-auto max-w-[1400px] px-5 md:px-10">
         <Reveal>
           <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
@@ -29,7 +29,7 @@ export function Reviews() {
               </h2>
             </div>
             <a
-              href={site.twoGis}
+              href={reviewsUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="group inline-flex shrink-0 items-center gap-2.5 self-start rounded-full border border-line px-5 py-3 text-sm font-medium text-ink/80 transition-colors duration-200 hover:border-rose/60 hover:text-rose md:self-auto"
@@ -63,6 +63,8 @@ function ReviewsMarquee() {
   const loop = [...reviews, ...reviews];
   const reduce = useReducedMotion();
   const x = useMotionValue(0);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const inView = useInView(viewportRef);
   const trackRef = useRef<HTMLDivElement>(null);
   const half = useRef(0);
   const drag = useRef<{ id: number; lastX: number; lastT: number } | null>(null);
@@ -91,9 +93,9 @@ function ReviewsMarquee() {
 
   useAnimationFrame((_, delta) => {
     const h = half.current;
-    if (!h || drag.current) return;
+    if (!h || !inView || drag.current) return;
     const dt = Math.min(delta, 64) / 1000; // клампим скачок после ухода со вкладки
-    const auto = h / LOOP_DURATION;
+    const auto = h / (reviews.length * SECONDS_PER_REVIEW);
 
     if (momentum.current !== 0) {
       x.set(wrap(x.get() + momentum.current * dt));
@@ -136,6 +138,7 @@ function ReviewsMarquee() {
 
   return (
     <div
+      ref={viewportRef}
       className="relative mt-12 cursor-grab touch-pan-y select-none active:cursor-grabbing [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)]"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -151,7 +154,7 @@ function ReviewsMarquee() {
       <motion.div
         ref={trackRef}
         style={{ x }}
-        className="flex w-max gap-4 px-2 md:gap-5"
+        className="flex w-max gap-4 px-2 md:gap-5 md:px-2.5"
       >
         {loop.map((r, i) => (
           <figure
@@ -162,7 +165,10 @@ function ReviewsMarquee() {
             className="flex w-[300px] shrink-0 flex-col rounded-2xl border border-line bg-surface p-6 shadow-card sm:w-[360px]"
           >
             <Quotes size={26} weight="fill" className="text-rose/70" />
-            <blockquote className="mt-4 flex-1 text-pretty text-sm leading-relaxed text-ink/85">
+            <blockquote
+              cite={r.reviewId ? `${reviewsUrl}/review/${r.reviewId}` : reviewsUrl}
+              className="mt-4 flex-1 text-pretty text-sm leading-relaxed text-ink/85"
+            >
               {r.text}
             </blockquote>
             <figcaption className="mt-5 border-t border-line pt-4">
