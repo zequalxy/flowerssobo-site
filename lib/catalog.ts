@@ -5,13 +5,10 @@ export type Category = {
   image: string;
   /** Pre-fills the order form when a card is clicked. */
   formValue: string;
-  /** CSS object-position for the tile crop, when center isn't ideal. */
-  objectPosition?: string;
-  /**
-   * Кадр 4:5 для раскрытой карточки (public/images/detail/cat-<slug>.jpg),
-   * скадрированный по композиции. Плитка берёт `image` — у неё своя форма в бенто.
-   */
-  detailImage: string;
+  /** Для раскрытой карточки используем исходный снимок без повторной обрезки. */
+  detailImage?: string;
+  detailSize: [width: number, height: number];
+  orderLabel?: string;
   /** Full-width banner (spans all columns) — drives a wider `next/image` sizes. */
   wide?: boolean;
   /** Full-width только на мобильном — иначе next/image просит картинку под 50vw и мылит её. */
@@ -19,78 +16,68 @@ export type Category = {
 };
 
 /**
- * Каталог-коллаж: фото — реальные работы из `public/images/catalog`, подпись
- * лежит поверх снимка. Раскладка плиток задаётся в `Categories.tsx` (бенто).
- * Клик по плитке префилит форму заявки.
+ * Карточки идут в порядке чтения. Раскладка на разных экранах — в Categories.tsx.
  */
 export const categories: Category[] = [
   {
     slug: "mono",
     title: "Моно",
     blurb: "Один сорт, чистая форма и акцент на сам цветок.",
-    image: "/images/catalog/mono.jpg",
-    detailImage: "/images/detail/cat-mono.jpg",
+    image: "/images/december/01_mono.jpg",
+    detailSize: [1449, 805],
     formValue: "Монобукет",
-    objectPosition: "50% 38%",
-  },
-  {
-    slug: "giant",
-    title: "Букет-гигант",
-    blurb: "Максимальный объём для тех случаев, когда хочется впечатлить.",
-    image: "/images/catalog/giant.jpg",
-    detailImage: "/images/detail/cat-giant.jpg",
-    formValue: "Букет-гигант",
-    objectPosition: "50% 38%",
-  },
-  {
-    slug: "trend",
-    title: "Трендовый",
-    blurb: "Собран в актуальной эстетике: модные цветы, оттенки и сочетания.",
-    image: "/images/catalog/trend.jpg",
-    detailImage: "/images/detail/cat-trend.jpg",
-    formValue: "Трендовый букет",
-    objectPosition: "50% 42%",
   },
   {
     slug: "custom",
     title: "Кастомный",
     blurb: "Соберём под вас: по оттенкам, настроению, формату и бюджету.",
-    image: "/images/catalog/custom.jpg",
-    detailImage: "/images/detail/cat-custom.jpg",
+    image: "/images/december/02_kastomny_vertikalnaya.jpg",
+    detailSize: [1300, 1494],
     formValue: "Кастомный букет",
-    objectPosition: "50% 55%",
-  },
-  {
-    slug: "wedding",
-    title: "Свадебный",
-    blurb: "Букет невесты и оформление — от каллы до выездной церемонии.",
-    image: "/images/catalog/wedding.jpg",
-    detailImage: "/images/detail/cat-wedding.jpg",
-    formValue: "Свадебная флористика",
-    // Каскадный букет занимает нижние две трети кадра — смещаем окно вниз,
-    // иначе в плитку попадает пустая стена, а не цветы.
-    objectPosition: "50% 70%",
   },
   {
     slug: "interior",
     title: "Интерьерный",
     blurb: "Композиции для дома, ресторана, лобби отеля или офиса, собранные под стилистику пространства.",
-    image: "/images/catalog/interior.jpg",
-    detailImage: "/images/detail/cat-interior.jpg",
+    image: "/images/december/03_interierny.jpg",
+    detailSize: [1932, 1073],
     formValue: "Интерьерная композиция",
-    objectPosition: "50% 58%",
+  },
+  {
+    slug: "wreath",
+    title: "Венок",
+    blurb: "Соберём венок из живой хвои и подберём ленты и декор под ваш интерьер.",
+    image: "/images/december/04_venok.jpg",
+    detailSize: [1449, 805],
+    formValue: "Венок",
+    orderLabel: "Заказать венок",
+  },
+  {
+    slug: "vases",
+    title: "Вазы ручной работы",
+    blurb: "Поможем подобрать керамическую вазу под ваш букет или интерьер.",
+    image: "/images/december/05_vazy_vertikalnaya.jpg",
+    detailSize: [1449, 1990],
+    formValue: "Вазы ручной работы",
+    orderLabel: "Подобрать вазу",
+  },
+  {
+    slug: "bulbs",
+    title: "Луковицы амариллиса в воске",
+    blurb: "Амариллисы в бархате и вязаных свитерах зацветут у вас дома без воды и земли.",
+    image: "/images/december/06_lukovitsy.jpg",
+    detailSize: [720, 560],
+    formValue: "Луковицы",
+    orderLabel: "Заказать луковицы",
   },
   {
     slug: "jute",
     title: "Джутовые котомки",
     blurb: "Цветы в плетёном джутовом кашпо — готовый подарок, ваза не нужна.",
-    image: "/images/catalog/jute.jpg",
-    detailImage: "/images/detail/cat-jute.jpg",
+    image: "/images/december/07_dzhutovye_kotomki.jpg",
+    detailSize: [1404, 1092],
     formValue: "Цветы в джутовой котомке",
     wideOnMobile: true,
-    // Файл уже обрезан по композиции (снята пустая стена сверху), так что
-    // букет с котомкой сидит по центру кадра — смещать окно не нужно.
-    objectPosition: "50% 50%",
   },
   {
     slug: "business",
@@ -98,8 +85,8 @@ export const categories: Category[] = [
     blurb: "Поставки свежих цветов для компаний, мероприятий и оформления на специальных условиях.",
     image: "/images/catalog/business.jpg",
     detailImage: "/images/detail/cat-business.jpg",
+    detailSize: [1080, 1350],
     formValue: "Цветы для бизнеса",
-    objectPosition: "50% 50%",
     wide: true,
   },
 ];
@@ -107,6 +94,8 @@ export const categories: Category[] = [
 /** Options for the order form's «что нужно» select. */
 export const categoryOptions: string[] = [
   ...categories.map((c) => c.formValue),
+  "Свеча",
+  "Букет-гигант",
   "Не определился — нужен совет флориста",
 ];
 

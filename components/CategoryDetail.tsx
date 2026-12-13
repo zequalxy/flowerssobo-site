@@ -42,7 +42,9 @@ export function CategoryDetail({
       new CustomEvent("flowerssobo:prefill", { detail: category.formValue }),
     );
     onClose();
-    document.getElementById("order")?.scrollIntoView({ behavior: "smooth" });
+    const form = document.getElementById("order");
+    form?.focus({ preventScroll: true });
+    form?.scrollIntoView({ behavior: reduce ? "instant" : "smooth" });
   }
 
   return (
@@ -75,17 +77,14 @@ export function CategoryDetail({
           </button>
         </div>
 
-        {/* Отдельный кадр 4:5, скадрированный по композиции: плиточный кроп
-            бенто здесь не годится — в карточку заходят рассмотреть букет. */}
-        <div className="relative aspect-[4/5] w-full shrink-0 overflow-hidden">
-          <Image
-            src={category.detailImage}
-            alt={category.title}
-            fill
-            sizes="(max-width: 768px) 100vw, 430px"
-            className="object-cover"
-          />
-        </div>
+        <Image
+          src={category.detailImage ?? category.image}
+          alt={category.title}
+          width={category.detailSize[0]}
+          height={category.detailSize[1]}
+          sizes="(max-width: 767px) 100vw, 430px"
+          className="h-auto w-full shrink-0"
+        />
 
         {/* Текст проявляется, когда морф уже сел на место */}
         <motion.div
@@ -106,12 +105,14 @@ export function CategoryDetail({
             onClick={order}
             className="mt-7 flex w-full items-center justify-center gap-2 rounded-full bg-rose px-6 py-4 text-sm font-semibold text-white transition-colors duration-200 hover:bg-rose-deep active:scale-[0.99]"
           >
-            Заказать такой букет
+            {category.orderLabel ?? "Заказать такой букет"}
             <ArrowRight size={18} weight="bold" />
           </button>
-          <p className="mt-3 text-center text-xs leading-relaxed text-faint">
-            Соберём под ваш повод, бюджет и пожелания
-          </p>
+          {!category.orderLabel && (
+            <p className="mt-3 text-center text-xs leading-relaxed text-faint">
+              Соберём под ваш повод, бюджет и пожелания
+            </p>
+          )}
         </motion.div>
       </motion.div>
     </div>

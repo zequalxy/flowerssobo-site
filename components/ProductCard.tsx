@@ -4,6 +4,7 @@ import Image from "next/image";
 import { motion } from "framer-motion";
 import { ArrowUpRight } from "@phosphor-icons/react/dist/ssr";
 import { type Product, formatPrice } from "@/lib/products";
+import { ProductBadges } from "@/components/ProductBadges";
 
 const EASE: [number, number, number, number] = [0.23, 1, 0.32, 1];
 
@@ -22,11 +23,15 @@ export function ProductCard({
   onOpen: (p: Product) => void;
   reduce: boolean | null;
 }) {
+  const showFrom = product.stems || product.priceFrom;
+
   return (
     <motion.button
+      id={`product-${product.slug}`}
       type="button"
       onClick={() => onOpen(product)}
-      aria-label={`${product.name} — ${product.stems ? "от " : ""}${formatPrice(product.price)}`}
+      aria-haspopup="dialog"
+      aria-label={`${product.name}${product.isSeasonal ? ", Сезон" : ""} — ${showFrom ? "от " : ""}${formatPrice(product.price)}`}
       layout={!reduce}
       layoutId={reduce ? undefined : `card-${product.slug}`}
       initial={reduce ? false : { opacity: 0, scale: 0.94 }}
@@ -38,38 +43,30 @@ export function ProductCard({
         ease: EASE,
       }}
       whileTap={{ scale: 0.98 }}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-bg-elev text-left transition-shadow duration-300 hover:shadow-card"
+      className="group flex scroll-mt-24 flex-col overflow-hidden rounded-2xl border border-line bg-bg-elev text-left transition-shadow duration-300 hover:shadow-card"
     >
       <div className="relative aspect-[4/5] w-full overflow-hidden">
         <Image
           src={product.image}
           alt={product.name}
           fill
-          sizes="(max-width: 1024px) 50vw, 33vw"
-          className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05]"
+          sizes="(min-width: 1400px) 318px, (min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
+          className="object-cover transition-transform duration-200 ease-out group-hover:scale-[1.02]"
           style={{ objectPosition: product.imagePosition ?? "50% 50%" }}
         />
-        <span className="absolute left-3 top-3 rounded-full bg-bg/85 px-2.5 py-1 text-[11px] font-medium text-ink backdrop-blur-sm">
-          {product.formCategory}
-        </span>
+        <ProductBadges product={product} />
       </div>
 
-      <div className="flex flex-1 flex-col p-3 md:p-4">
-        <h3 className="font-display text-sm font-semibold leading-tight tracking-tight text-ink md:text-base">
+      <div className="flex w-full flex-1 flex-col gap-3 p-2.5 min-[360px]:p-3 md:p-4">
+        <h3 className="font-display text-sm font-semibold leading-tight tracking-tight text-balance text-ink md:text-base">
           {product.name}
         </h3>
-        <div className="mt-3 flex items-center justify-between gap-2">
-          <span className="text-sm font-semibold tabular-nums text-ink md:text-base">
-            {product.stems ? (
-              <>
-                <span className="font-normal text-muted">от </span>
-                {formatPrice(product.price)}
-              </>
-            ) : (
-              formatPrice(product.price)
-            )}
+        <div className="mt-auto flex items-center justify-between gap-1">
+          <span className="text-[13px] font-semibold whitespace-nowrap tabular-nums text-ink min-[360px]:text-sm md:text-base">
+            {showFrom && <span className="font-normal text-muted">от </span>}
+            {formatPrice(product.price)}
           </span>
-          <span className="flex size-8 items-center justify-center rounded-full border border-line text-ink transition-colors duration-300 group-hover:border-rose group-hover:bg-rose group-hover:text-white">
+          <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-line text-ink transition-colors duration-300 group-hover:border-rose group-hover:bg-rose group-hover:text-white min-[360px]:size-8">
             <ArrowUpRight size={15} weight="bold" />
           </span>
         </div>

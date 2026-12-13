@@ -41,8 +41,13 @@ export function Hero() {
     if (!v) return;
     v.muted = true;
     let retried = false;
+    const wide = window.matchMedia("(min-aspect-ratio: 4/3)");
 
     const done = () => setReady(true);
+    // Убираем заставку, как только можно показать обложку, не дожидаясь видео.
+    const poster = new Image();
+    poster.onload = done;
+    poster.src = v.poster;
     const tryPlay = () => {
       v.play().catch(() => {
         /* autoplay заблокирован — постер остаётся, повторим по жесту */
@@ -51,6 +56,13 @@ export function Hero() {
     const onCanPlay = () => {
       done();
       if (v.paused) tryPlay();
+    };
+    const loadVideo = () => {
+      retried = false;
+      v.src = wide.matches
+        ? "/video/december.mp4"
+        : "/video/december-portrait.mp4";
+      tryPlay();
     };
     const onError = () => {
       // Сетевой сбой: одна перезагрузка, дальше показываем постер.
@@ -69,18 +81,20 @@ export function Hero() {
       if (!document.hidden && v.paused) tryPlay();
     };
 
-    if (v.readyState >= 3) onCanPlay();
-    tryPlay();
     v.addEventListener("canplay", onCanPlay);
     v.addEventListener("error", onError);
+    wide.addEventListener("change", loadVideo);
+    loadVideo();
     window.addEventListener("pointerdown", onFirstGesture);
     document.addEventListener("visibilitychange", onVisible);
     // Прелоадер не должен зависать на медленной сети — снимаем принудительно.
     const cap = window.setTimeout(done, 2500);
 
     return () => {
+      poster.onload = null;
       v.removeEventListener("canplay", onCanPlay);
       v.removeEventListener("error", onError);
+      wide.removeEventListener("change", loadVideo);
       window.removeEventListener("pointerdown", onFirstGesture);
       document.removeEventListener("visibilitychange", onVisible);
       window.clearTimeout(cap);
@@ -92,29 +106,17 @@ export function Hero() {
       id="top"
       className="relative flex min-h-[100dvh] items-center justify-center overflow-hidden bg-ink"
     >
-      {/* Размытая миниатюра ~7 КБ под видео — заполняет фон, пока грузится
-          первый кадр, чтобы не мигать пустым цветом */}
-      <div
-        aria-hidden
-        className="absolute inset-0 scale-110 bg-cover bg-center blur-2xl"
-        style={{ backgroundImage: "url(/video/hero-poster-blur.jpg)" }}
-      />
-
-      {/* src задан на самом <video>: у вложенного <source> событие error не
-          всплывает на видео, и сбой загрузки раньше вешал прелоадер навсегда.
-          object-cover на всех экранах: длинные телефоны (20:9) получают
-          полноэкранное видео с лёгкой обрезкой по бокам вместо полос. */}
+      {/* Постер виден до старта видео. Выбираем один ролик под пропорции экрана. */}
       <video
         ref={videoRef}
         aria-hidden
-        src="/video/hero.mp4"
         className="absolute inset-0 size-full object-cover"
         autoPlay
         loop
         muted
         playsInline
         preload="auto"
-        poster="/video/hero-poster.jpg"
+        poster="/video/december-poster.jpg"
       />
 
       {/* Legibility scrim — keeps nav + overlay readable over the footage */}

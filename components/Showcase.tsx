@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { products, type Product } from "@/lib/products";
 import { ProductCard } from "@/components/ProductCard";
@@ -13,7 +13,33 @@ export function Showcase() {
   const reduce = useReducedMotion();
   const [selected, setSelected] = useState<Product | null>(null);
 
-  const close = useCallback(() => setSelected(null), []);
+  // Ссылка из «Сезона» и прямые ссылки ведут сразу к выбору количества.
+  useEffect(() => {
+    function openLinkedProduct() {
+      const { hash } = window.location;
+      const product = products.find((p) => hash === `#product-${p.slug}`);
+      if (product) {
+        const tile = document.getElementById(hash.slice(1));
+        tile?.scrollIntoView({ behavior: "instant", block: "center" });
+        tile?.focus({ preventScroll: true });
+      }
+      setSelected(product ?? null);
+    }
+
+    const frame = requestAnimationFrame(openLinkedProduct);
+    window.addEventListener("hashchange", openLinkedProduct);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("hashchange", openLinkedProduct);
+    };
+  }, []);
+
+  const close = useCallback(() => {
+    setSelected(null);
+    if (window.location.hash.startsWith("#product-")) {
+      window.history.replaceState(window.history.state, "", "#bouquets");
+    }
+  }, []);
 
   return (
     <section id="bouquets" className="relative scroll-mt-24 py-24 md:py-32">
@@ -31,7 +57,7 @@ export function Showcase() {
           </div>
         </Reveal>
 
-        <div className="mt-10 grid grid-cols-2 gap-3 md:mt-12 md:gap-4 lg:grid-cols-3">
+        <div className="mt-10 grid grid-cols-2 gap-3 md:mt-12 md:grid-cols-3 md:gap-4 lg:grid-cols-4">
           {products.map((p) => (
             <ProductCard
               key={p.slug}
