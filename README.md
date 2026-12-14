@@ -50,14 +50,18 @@ npm run dev                  # http://localhost:3000
 
 Переменные окружения (см. `.env.example`):
 
-- `POSIFLORA_API_URL` — база API **вместе с `/api`**, например
-  `https://ваш-аккаунт.posiflora.com/api`; `POSIFLORA_USERNAME` и
-  `POSIFLORA_PASSWORD` — учётка; `POSIFLORA_STORE_ID` — UUID точки продаж
-  (обязателен, если интеграция включена); `POSIFLORA_SOURCE_ID` и
-  `POSIFLORA_WORKER_ID` — источник заказа и сотрудник-создатель,
-  необязательные (сотрудник по умолчанию берётся из сессии);
-  `POSIFLORA_DOC_PREFIX` — префикс номера документа (по умолчанию `site`).
-  Где взять UUID — ниже, «Как найти идентификаторы Posiflora»;
+- Для приёма заявок в Posiflora задайте на сервере сайта три переменные:
+  `POSIFLORA_API_URL` (HTTPS-адрес API вашего аккаунта с окончанием `/api`,
+  например `https://your-account.posiflora.com/api`), `POSIFLORA_API_KEY`
+  (ключ интеграции) и `POSIFLORA_STORE_ID` (UUID точки продаж).
+  При заданном ключе сервер отправляет запросы с заголовком `X-Api-Key`.
+  На установках, где поддерживается вход через `/v1/sessions`, можно оставить
+  `POSIFLORA_API_KEY` пустым и задать `POSIFLORA_USERNAME` и `POSIFLORA_PASSWORD`.
+- `POSIFLORA_SOURCE_ID` задаёт источник заказа, а `POSIFLORA_WORKER_ID` — его
+  автора. Оба параметра необязательны. При работе по ключу укажите UUID явно,
+  если хотите назначить сотрудника. При входе по паролю по умолчанию используется
+  сотрудник из сессии. `POSIFLORA_DOC_PREFIX` задаёт префикс номера документа
+  (по умолчанию `site`). Получение UUID описано ниже.
 - `STEBEL_API_URL` — база API Стебля **вместе с `/api`**, только
   `https://` (`http://` — лишь для localhost), например
   `https://stebel.example.ru/api`; `STEBEL_SITE_KEY` — ключ сайта из
@@ -85,56 +89,62 @@ Telegram-переменных сайт тоже работает, но если 
 
 ## Как найти идентификаторы Posiflora
 
-В личном кабинете UUID точки продаж и источника заказа не показываются —
-их отдаёт API. Достаточно логина и пароля.
+UUID точки, источника и сотрудника доступны в справочниках API. Для проверки ключа
+достаточно запросить точки продаж. Запрос только читает справочник.
 
-**1. Логин.** В ответе нужен `data.attributes.accessToken`; заодно там
-лежит `data.relationships.worker.data.id` — сотрудник, который
-подставится в `createdBy`, отдельная переменная для него не нужна:
-
-```bash
-curl -sS -X POST "https://ваш-аккаунт.posiflora.com/api/v1/sessions" \
-  -H "Content-Type: application/vnd.api+json" \
-  -H "Accept: application/vnd.api+json" \
-  -d '{"data":{"type":"sessions","attributes":{"username":"ЛОГИН","password":"ПАРОЛЬ"}}}'
-```
-
-**2. Справочники** — подставьте токен из первого шага. Точки продаж дадут
-`POSIFLORA_STORE_ID`, источники — `POSIFLORA_SOURCE_ID`:
+В Bash задайте HTTPS-адрес своего аккаунта и введите ключ при скрытом вводе.
+Если ключ уже задан в окружении, команда использует его. Заголовок передаётся
+в curl через стандартный ввод.
 
 ```bash
-TOKEN="вставьте_accessToken"
-BASE="https://ваш-аккаунт.posiflora.com/api"
-
-curl -sS "$BASE/v1/stores"        -H "Accept: application/vnd.api+json" -H "Authorization: Bearer $TOKEN"
-curl -sS "$BASE/v1/order-sources" -H "Accept: application/vnd.api+json" -H "Authorization: Bearer $TOKEN"
-curl -sS "$BASE/v1/workers?activeOnly=true" -H "Accept: application/vnd.api+json" -H "Authorization: Bearer $TOKEN"
+POSIFLORA_API_URL="https://your-account.posiflora.com/api"
+if [[ -z "${POSIFLORA_API_KEY:-}" ]]; then
+  read -rsp 'Ключ API Posiflora: ' POSIFLORA_API_KEY
+  printf '\n'
+fi
+posiflora_api() {
+  printf 'X-Api-Key: %s\n' "$POSIFLORA_API_KEY" |
+    curl --silent --show-error --fail-with-body --header @- \
+      --header 'Accept: application/vnd.api+json' "$@"
+}
+posiflora_api "$POSIFLORA_API_URL/v1/stores"
 ```
 
-**3. Источник «Сайт»**, если его ещё нет. UUID придумываете сами — API
-принимает клиентский идентификатор и возвращает его же:
+Выберите `data[].id` нужной точки и сохраните его в `POSIFLORA_STORE_ID`.
+Для выбора источника (`POSIFLORA_SOURCE_ID`) и автора (`POSIFLORA_WORKER_ID`)
+используйте соответствующие справочники:
 
 ```bash
-curl -sS -X POST "$BASE/v1/order-sources" \
-  -H "Content-Type: application/vnd.api+json" \
-  -H "Accept: application/vnd.api+json" \
-  -H "Authorization: Bearer $TOKEN" \
-  -d '{"data":[{"type":"order-sources","id":"ПРИДУМАННЫЙ-UUID","attributes":{"title":"Сайт"}}]}'
+posiflora_api "$POSIFLORA_API_URL/v1/order-sources"
+posiflora_api "$POSIFLORA_API_URL/v1/workers?activeOnly=true"
 ```
 
-Access-токен живёт около часа — для разовой настройки этого хватает.
-Учтите, что пароль из команды логина останется в истории оболочки:
-после настройки историю стоит почистить.
+Если источника «Сайт» ещё нет и вы хотите его создать, подставьте новый UUID.
+Ключу для этой операции нужны права на изменение справочника.
+
+```bash
+posiflora_api "$POSIFLORA_API_URL/v1/order-sources" \
+  --header 'Content-Type: application/vnd.api+json' \
+  --data '{"data":[{"type":"order-sources","id":"НОВЫЙ-UUID","attributes":{"title":"Сайт"}}]}'
+```
+
+Для установки с входом по паролю эти же справочники принимают заголовок
+`Authorization: Bearer <accessToken>`. Сервер получает `data.attributes.accessToken`
+при `POST /v1/sessions` с учётными данными и обновляет сессию автоматически.
+
+Храните ключ в серверных переменных окружения сайта. В локальной среде используйте
+`.env.local`; в Timeweb — переменные приложения.
 
 ### Docker
+
+Экспортируйте настроенные переменные Posiflora в окружение перед запуском.
 
 ```bash
 docker build -t flowerssobo .
 docker run -p 3000:3000 \
-  -e POSIFLORA_API_URL=... \
-  -e POSIFLORA_USERNAME=... \
-  -e POSIFLORA_PASSWORD=... \
-  -e POSIFLORA_STORE_ID=... \
+  -e POSIFLORA_API_URL \
+  -e POSIFLORA_API_KEY \
+  -e POSIFLORA_STORE_ID \
   -e STEBEL_API_URL=https://stebel.example.ru/api \
   -e STEBEL_SITE_KEY=... \
   -e TELEGRAM_BOT_TOKEN=... \
@@ -210,7 +220,7 @@ components/
 lib/
   site.ts            # единая точка правды: контакты, ссылки, реквизиты
   products.ts        # витрина: цена за штуку, варианты количества, упаковка
-  posiflora.ts       # сессия Posiflora (логин/refresh) + создание заказа
+  posiflora.ts       # создание заказа в Posiflora по API-ключу или сессии
   stebel.ts          # заказ в Стебле (Connect JSON): ключ, повтор с тем же requestId
   catalog.ts, faq.ts, reviews.ts, schema.ts, telegram.ts, utils.ts
 public/
@@ -243,7 +253,9 @@ public/
   | не настроена | настроен | нет | Стебель и заявка целиком в Telegram почти параллельно; 502, только если не дошло никуда |
   | не настроена | не настроен | нет | только Telegram; его сбой — 502 |
   | не настроена | не настроен | `1` | 502 до отправки: заявку некуда сохранить |
-- **Сессия Posiflora.** Access-токен кэшируется в памяти инстанса до `expireAt`
+- **Авторизация Posiflora.** С API-ключом сайт отправляет `X-Api-Key` сразу в
+  `POST /v1/orders`, пропуская создание сессии. Если Posiflora отклонила ключ,
+  запрос завершается ошибкой. Для входа по паролю access-токен кэшируется в памяти инстанса до `expireAt`
   (со сдвигом 30 c); параллельные заявки схлопываются в один логин. Протухший
   refresh-токен не роняет заявку — клиент логинится заново. На 401 делается
   один повтор с новой сессией. Пароль и токены вычищаются из логов.

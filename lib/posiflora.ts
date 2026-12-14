@@ -6,8 +6,7 @@ import { site } from "./site";
 /**
  * Клиент Posiflora API (JSON:API).
  *
- * Слой сессии (логин по паре username/password, кэш access-токена и его
- * продление по refresh-токену) плюс создание заказа — `createPosifloraOrder`.
+ * Интеграционный API-ключ или сессия для установок со старой авторизацией.
  */
 
 /** Posiflora отвечает 415, если прислать обычный application/json. */
@@ -21,11 +20,13 @@ const EXPIRY_SKEW_MS = 30_000;
 
 const REQUEST_TIMEOUT_MS = 10_000;
 
-type PosifloraConfig = {
+type SessionConfig = {
   baseUrl: string;
   username: string;
   password: string;
 };
+
+type PosifloraConfig = SessionConfig | { baseUrl: string; apiKey: string };
 
 /**
  * Конфиг только из env — как и токен Telegram, креды никогда не лежат в коде.
@@ -33,15 +34,13 @@ type PosifloraConfig = {
  * подниматься и без Posiflora.
  */
 export function readPosifloraConfig(): PosifloraConfig | null {
-  const baseUrl = process.env.POSIFLORA_API_URL;
+  const baseUrl = process.env.POSIFLORA_API_URL?.trim().replace(/\/+$/, "");
+  const apiKey = process.env.POSIFLORA_API_KEY?.trim();
+  if (apiKey) return { baseUrl: baseUrl ?? "", apiKey };
   const username = process.env.POSIFLORA_USERNAME;
   const password = process.env.POSIFLORA_PASSWORD;
   if (!baseUrl || !username || !password) return null;
-  return {
-    baseUrl: baseUrl.replace(/\/+$/, ""),
-    username,
-    password,
-  };
+  return { baseUrl, username, password };
 }
 
 type CachedSession = {
@@ -73,12 +72,13 @@ const MIN_SECRET_LENGTH = 8;
 
 function redact(text: string, cfg: PosifloraConfig): string {
   const secrets = [
-    cfg.password,
+    "password" in cfg ? cfg.password : undefined,
     session?.accessToken,
     session?.refreshToken,
   ].filter(
     (s): s is string => typeof s === "string" && s.length >= MIN_SECRET_LENGTH,
   );
+  if ("apiKey" in cfg) secrets.unshift(cfg.apiKey);
   return secrets.reduce(
     (acc, secret) => acc.split(secret).join("<REDACTED>"),
     text,
@@ -203,7 +203,7 @@ function toSession(payload: unknown): CachedSession {
 
 /** Общий вызов /v1/sessions: POST заводит сессию, PATCH продлевает. */
 async function requestSession(
-  cfg: PosifloraConfig,
+  cfg: SessionConfig,
   method: "POST" | "PATCH",
   attributes: Record<string, string>,
 ): Promise<CachedSession> {
@@ -233,7 +233,7 @@ async function requestSession(
 }
 
 async function negotiate(
-  cfg: PosifloraConfig,
+  cfg: SessionConfig,
   now: number,
 ): Promise<CachedSession> {
   // Refresh ещё жив — продлеваем, это дешевле полного логина.
@@ -260,7 +260,7 @@ async function negotiate(
 }
 
 /** Действующая сессия: из кэша, продлением или новым логином. */
-async function ensureSession(cfg: PosifloraConfig): Promise<CachedSession> {
+async function ensureSession(cfg: SessionConfig): Promise<CachedSession> {
   const now = Date.now();
   if (session && session.expireAt - EXPIRY_SKEW_MS > now) return session;
   pending ??= negotiate(cfg, now).finally(() => {
@@ -270,7 +270,7 @@ async function ensureSession(cfg: PosifloraConfig): Promise<CachedSession> {
 }
 
 /** Действующий access-токен. */
-export async function getAccessToken(cfg: PosifloraConfig): Promise<string> {
+export async function getAccessToken(cfg: SessionConfig): Promise<string> {
   return (await ensureSession(cfg)).accessToken;
 }
 
@@ -456,23 +456,27 @@ async function postOrder(
   cfg: PosifloraConfig,
   payload: ReturnType<typeof buildOrderPayload>,
 ): Promise<PosifloraOrder> {
-  const send = async () =>
-    fetch(`${cfg.baseUrl}/v1/orders`, {
+  const send = async () => {
+    const headers = new Headers({ "Content-Type": JSON_API, Accept: JSON_API });
+    if ("apiKey" in cfg) {
+      headers.set("X-Api-Key", cfg.apiKey);
+    } else {
+      headers.set("Authorization", `Bearer ${(await ensureSession(cfg)).accessToken}`);
+    }
+    return fetch(`${cfg.baseUrl}/v1/orders`, {
       method: "POST",
-      headers: {
-        "Content-Type": JSON_API,
-        Accept: JSON_API,
-        Authorization: `Bearer ${(await ensureSession(cfg)).accessToken}`,
-      },
+      redirect: "apiKey" in cfg ? "error" : "follow",
+      headers,
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
+  };
 
   let res: Response;
   try {
     res = await send();
     // Сессию могли отозвать на стороне Posiflora — один ретрай с новым логином.
-    if (res.status === 401) {
+    if (res.status === 401 && !("apiKey" in cfg)) {
       invalidateSession();
       res = await send();
     }
@@ -524,9 +528,13 @@ export async function createPosifloraOrder(
   }
 
   try {
-    // Сотрудник по умолчанию — тот, под чьей учёткой залогинились: его id
-    // приходит в ответе на логин, так что отдельная переменная не нужна.
-    const { workerId } = await ensureSession(cfg);
+    if ("apiKey" in cfg && !/^https:\/\//i.test(cfg.baseUrl)) {
+      return {
+        status: "failed",
+        error: "Для POSIFLORA_API_KEY задайте POSIFLORA_API_URL с https:// и /api.",
+      };
+    }
+    const workerId = "apiKey" in cfg ? undefined : (await ensureSession(cfg)).workerId;
     const ids: OrderIds = {
       storeId,
       sourceId: process.env.POSIFLORA_SOURCE_ID,
@@ -536,6 +544,6 @@ export async function createPosifloraOrder(
     const order = await postOrder(cfg, buildOrderPayload(data, ids, new Date()));
     return { status: "created", order };
   } catch (err) {
-    return { status: "failed", error: describeError(err) };
+    return { status: "failed", error: redact(describeError(err), cfg) };
   }
 }
