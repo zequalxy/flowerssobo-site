@@ -181,7 +181,7 @@ export async function POST(req: Request) {
     console.error(
       "TELEGRAM_NOTIFY_ONLY=1, но ни Posiflora, ни Стебель не настроены: " +
         "заявку некуда сохранить. Задайте POSIFLORA_API_URL, " +
-        "POSIFLORA_USERNAME, POSIFLORA_PASSWORD и POSIFLORA_STORE_ID или " +
+        "POSIFLORA_API_KEY и POSIFLORA_STORE_ID или " +
         "STEBEL_API_URL и STEBEL_SITE_KEY — либо снимите " +
         "TELEGRAM_NOTIFY_ONLY, чтобы заявка уходила в Telegram целиком." +
         (stebelProblem ? ` Стебель: ${stebelProblem}` : ""),
