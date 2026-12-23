@@ -51,8 +51,8 @@ npm run dev                  # http://localhost:3000
 Переменные окружения (см. `.env.example`):
 
 - Для приёма заявок в Posiflora задайте на сервере сайта три переменные:
-  `POSIFLORA_API_URL` (HTTPS-адрес API вашего аккаунта с окончанием `/api`,
-  например `https://your-account.posiflora.com/api`), `POSIFLORA_API_KEY`
+  `POSIFLORA_API_URL` (HTTPS-адрес API с окончанием `/api`,
+  `https://api.posiflora.com/api`), `POSIFLORA_API_KEY`
   (ключ интеграции) и `POSIFLORA_STORE_ID` (UUID точки продаж).
   При заданном ключе сервер отправляет запросы с заголовком `X-Api-Key`.
   На установках, где поддерживается вход через `/v1/sessions`, можно оставить
@@ -97,7 +97,7 @@ UUID точки, источника и сотрудника доступны в 
 в curl через стандартный ввод.
 
 ```bash
-POSIFLORA_API_URL="https://your-account.posiflora.com/api"
+POSIFLORA_API_URL="https://api.posiflora.com/api"
 if [[ -z "${POSIFLORA_API_KEY:-}" ]]; then
   read -rsp 'Ключ API Posiflora: ' POSIFLORA_API_KEY
   printf '\n'
@@ -134,6 +134,26 @@ posiflora_api "$POSIFLORA_API_URL/v1/order-sources" \
 
 Храните ключ в серверных переменных окружения сайта. В локальной среде используйте
 `.env.local`; в Timeweb — переменные приложения.
+
+## Мониторинг приёма заявок (Timeweb Cloud)
+
+`GET /api/health/orders` проверяет доступность Posiflora через серверные
+`POSIFLORA_API_URL`, `POSIFLORA_API_KEY` и `POSIFLORA_STORE_ID`.
+Выполняется только чтение `GET /v1/stores`, проверяется наличие нужной точки.
+Ответ: HTTP 200 `{"ok":true}` или HTTP 503 `{"ok":false}`; детали и ключ
+наружу не выдаются. Таймаут внешнего запроса — 6 секунд, проверки внутри
+одного процесса объединяются и кэшируются не дольше 10 секунд.
+Без API-ключа, при недоступности API или отсутствии точки проверка не проходит.
+
+В [мониторинге Timeweb](https://timeweb.cloud/docs/monitoring/create) создайте
+HTTP/HTTPS-проверку `https://flowerssobo.ru/api/health/orders`: GET, интервал 1
+минута, таймаут 10 секунд. В настройках уведомлений подключите Telegram.
+Не включайте этот путь вместо проверки запуска контейнера: отказ внешнего API
+не должен приводить к перезапуску исправного сайта. Проверка не создаёт
+заказов, не проверяет право записи и не отправляет сообщения в Telegram.
+После деплоя отдельно проверьте реальную отправку согласованной тестовой заявки.
+
+Тесты с подменой ответа API: `node --experimental-strip-types --test tests/orders-health.test.mjs`.
 
 ### Docker
 
